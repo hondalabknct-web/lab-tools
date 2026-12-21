@@ -1,0 +1,1209 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>顕微鏡画像トリミング＆スケールバー</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0}
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  :root{
+    --bg:#eef2f1; --card:#ffffff; --ink:#16211f; --muted:#5a6b68;
+    --line:#cfdcd9; --accent:#0c6b5e; --accent2:#e4572e; --accent-soft:#e2f0ed;
+    --warn-bg:#fff4e0; --warn-ink:#7a4a00; --ok:#0c6b5e; --radius:14px;
+    --shadow:0 1px 3px rgba(20,40,36,.08),0 6px 18px rgba(20,40,36,.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#101615; --card:#1a2220; --ink:#e8efed; --muted:#9db0ab; --line:#2e3d3a; --accent:#3ec9b2; --accent2:#ff8a5f; --accent-soft:#17332e; --warn-bg:#3a2c10; --warn-ink:#ffd28a; --shadow:none}
+  }
+  body{font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65}
+  .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 56px}
+  h1{font-size:1.45rem;line-height:1.35;margin:4px 0 6px;letter-spacing:.01em}
+  .lead{color:var(--muted);font-size:.95rem;margin:0 0 18px;max-width:44em}
+  .lead strong{color:var(--ink)}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:0;list-style:none}
+  .flow li{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.85rem;font-weight:600}
+  .flow li span{color:var(--accent);margin-right:6px}
+  section.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:20px}
+  section.card h2{font-size:1.12rem;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+  .stepno{background:var(--accent);color:#fff;border-radius:50%;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:.9rem;flex:none}
+  @media (prefers-color-scheme: dark){.stepno{color:#0b1513}}
+  .sub{color:var(--muted);font-size:.9rem;margin:0 0 14px}
+  .grid{display:grid;grid-template-columns:1fr 300px;gap:18px}
+  @media (max-width:820px){.grid{grid-template-columns:1fr}}
+  .drop{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;background:color-mix(in srgb,var(--accent-soft) 45%, transparent)}
+  .drop p{margin:6px 0;font-size:.88rem;color:var(--muted)}
+  .drop input[type=file]{max-width:100%;font-size:.9rem}
+  canvas.view{width:100%;height:auto;display:block;border-radius:8px;background:#111;margin-top:12px}
+  canvas.view.clickable{cursor:crosshair}
+  .calib-stage{position:relative}
+  #calibCanvas{touch-action:none}
+  #calibLoupe{position:absolute;width:220px;height:220px;border-radius:50%;border:3px solid var(--accent2);box-shadow:0 6px 22px rgba(0,0,0,.4);pointer-events:none;z-index:5;background:#000}
+  @media (max-width:480px){#calibLoupe{width:180px;height:180px}}
+  .loupe-bar{margin-top:10px;border:1px solid var(--accent2);background:var(--warn-bg);color:var(--warn-ink);border-radius:10px;padding:12px 14px}
+  .loupe-bar p{margin:0 0 10px;font-size:.9rem;font-weight:700}
+  .loupe-bar .bar-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .nudge-pad{display:inline-grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px;vertical-align:middle}
+  .nudge-pad button{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font-size:1.1rem;line-height:1;cursor:pointer;min-height:44px;padding:0}
+  .nudge-pad button:active{background:var(--accent-soft)}
+  .nudge-pad .spacer{visibility:hidden}
+  .empty-note{border:1px solid var(--line);border-radius:8px;padding:22px 14px;text-align:center;color:var(--muted);font-size:.9rem;margin-top:12px}
+  label.f{display:block;font-size:.85rem;font-weight:700;margin:14px 0 4px}
+  label.f:first-child{margin-top:0}
+  input[type=number],input[type=text],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:1rem}
+  input[type=range]{width:100%;accent-color:var(--accent);min-height:2.25rem}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+  .row>div{flex:1;min-width:110px}
+  .btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:9px 16px;font-size:.92rem;font-weight:700;cursor:pointer;min-height:2.75rem}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){.btn.primary{color:#0b1513}}
+  .btn.accent2{background:var(--accent2);border-color:var(--accent2);color:#fff}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:active{transform:translateY(1px)}
+  .result-box{background:var(--accent-soft);border-radius:10px;padding:12px 14px;margin-top:14px;font-size:.95rem}
+  .result-box .big{font-size:1.35rem;font-weight:800}
+  .warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:10px;padding:10px 14px;font-size:.88rem;margin-top:12px}
+  .hint{font-size:.82rem;color:var(--muted);margin-top:6px}
+  .val{font-variant-numeric:tabular-nums;font-weight:700}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .thumbs figure{margin:0;width:84px}
+  .thumbs img{width:84px;height:84px;object-fit:cover;border-radius:8px;border:2px solid var(--line);display:block;cursor:pointer}
+  .thumbs figure.sel img{border-color:var(--accent2)}
+  .thumbs figcaption{font-size:.68rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .legend{font-size:.82rem;color:var(--muted);margin-top:8px}
+  .legend b.c1{color:#16a34a}.legend b.c2{color:#ef2222}
+  .detect-info{border-radius:10px;padding:10px 14px;font-size:.88rem;margin-top:10px;background:var(--accent-soft)}
+  .detect-info.ng{background:var(--warn-bg);color:var(--warn-ink)}
+  details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+  summary{cursor:pointer;font-weight:700;font-size:.9rem;padding:6px 0}
+  .outwrap{background:#0d0d0d;border-radius:10px;padding:10px;text-align:center}
+  .outwrap canvas{max-width:100%;height:auto;border-radius:4px}
+  .save-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px}
+  .save-card{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--card)}
+  .save-card img{width:100%;height:auto;display:block;border-radius:6px;background:#000}
+  .save-card .nm{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:6px 0 2px}
+  .save-card .save-hint{font-size:.78rem;font-weight:700;color:var(--accent);margin:0}
+  /* 保存用画像以外（サムネイル・プレビュー等）では長押しメニュー
+     （コピー／シェア等）を出さない。長押しが効くのは保存用画像だけ。 */
+  .thumbs img, canvas.view, .outwrap canvas{
+    -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
+  }
+  /* 保存用画像は長押しメニューをそのまま使う（ここから保存する） */
+  .save-card img{-webkit-touch-callout:default}
+  .save-note{background:var(--accent-soft);border-radius:10px;padding:12px 14px;font-size:.9rem;margin-top:14px}
+  footer{color:var(--muted);font-size:.82rem;text-align:center;margin-top:8px}
+  .kbd{background:var(--accent-soft);border-radius:4px;padding:0 6px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>顕微鏡画像トリミング＆スケールバー</h1>
+  <p class="lead">スマホ顕微鏡写真の<strong>丸枠を除き、中心を同じ大きさの正方形に切り取って</strong>スケールバーを付けます。処理は端末内のみです。</p>
+  <ol class="flow">
+    <li><span>1</span>対物ミクロメーターで校正</li>
+    <li><span>2</span>細胞画像を読み込む</li>
+    <li><span>3</span>切り取りを確認して保存</li>
+  </ol>
+
+  <!-- STEP 1 -->
+  <section class="card">
+    <h2><span class="stepno">1</span>校正 ― μm/px を求める</h2>
+    <p class="sub">対物ミクロメーターの画像で目盛りの2点を指定し、実際の長さを入力すると μm/px を計算します。同じスマホ・同じズーム・同じ画像サイズなら校正は1回でOKです。接眼ミクロメーターの画像では正しく校正できないので、必ず対物ミクロメーターを使ってください。</p>
+    <div class="grid">
+      <div>
+        <div class="drop">
+          <input type="file" id="calibFile" accept="image/*">
+          <p>対物ミクロメーターの画像を選んでください</p>
+        </div>
+        <div id="calibLoadError" class="warn" style="display:none"></div>
+        <div id="calibEmpty" class="empty-note">まだ画像が読み込まれていません</div>
+        <div class="calib-stage" id="calibStage">
+          <canvas id="calibCanvas" class="view clickable" style="display:none"></canvas>
+          <canvas id="calibLoupe" width="440" height="440" style="display:none"></canvas>
+        </div>
+        <div class="loupe-bar" id="loupeBar" style="display:none">
+          <p>十字の中心を目盛りに合わせ、矢印で微調整して「この位置で決定」を押してください。</p>
+          <div class="bar-row">
+            <div class="nudge-pad" aria-label="微調整">
+              <span class="spacer"></span><button type="button" data-nudge="0,-1" aria-label="上へ">↑</button><span class="spacer"></span>
+              <button type="button" data-nudge="-1,0" aria-label="左へ">←</button><span></span><button type="button" data-nudge="1,0" aria-label="右へ">→</button>
+              <span class="spacer"></span><button type="button" data-nudge="0,1" aria-label="下へ">↓</button><span class="spacer"></span>
+            </div>
+            <div style="flex:1;min-width:150px">
+              <label class="f" for="nudgeStep" style="margin-top:0">微調整の1回の移動量</label>
+              <select id="nudgeStep">
+                <option value="1">1 px（細かく）</option>
+                <option value="3" selected>3 px</option>
+                <option value="8">8 px（大きく）</option>
+              </select>
+              <p class="hint" style="margin-top:4px">十字の中心が点の位置です。</p>
+            </div>
+          </div>
+          <div class="bar-row" style="margin-top:10px">
+            <button class="btn primary" id="confirmPt" type="button">この位置で決定</button>
+            <button class="btn" id="cancelPt" type="button">キャンセル</button>
+          </div>
+        </div>
+        <p class="legend" id="calibLegend" style="display:none">ドラッグで合わせる → 矢印で微調整 →「この位置で決定」。2点分くり返します（<b class="c2">●</b>＝決定した点）。</p>
+      </div>
+      <div>
+        <label class="f" for="knownUm">2点間の実際の長さ（µm）</label>
+        <input type="number" id="knownUm" value="100" min="1" step="any">
+        <p class="hint">例：0.01mm目盛りで10目盛り分なら 100 µm</p>
+        <label class="f" for="manualUmPx">μm/px（直接入力も可）</label>
+        <input type="number" id="manualUmPx" placeholder="例： 0.42" min="0" step="any">
+        <p class="hint">校正済みの値があれば、ここへの入力だけでOKです。</p>
+        <label class="f" for="loupeZoom">ルーペの倍率</label>
+        <select id="loupeZoom">
+          <option value="2">2倍</option>
+          <option value="3">3倍</option>
+          <option value="4" selected>4倍</option>
+          <option value="6">6倍</option>
+          <option value="0">使わない</option>
+        </select>
+        <p class="hint">ルーペは決定するまで表示されたままです。</p>
+        <div class="row" style="margin-top:14px">
+          <button class="btn" id="clearPts" type="button">点を消す</button>
+        </div>
+        <p class="hint">「点を消す」を押しても、校正値（μm/px）は残ります。校正をやり直すときは、そのまま2点を置き直してください。</p>
+        <div class="result-box" id="calibResult">校正値：<span class="big">未設定</span><br><span style="font-size:.85rem">2点を指定すると自動で計算されます</span></div>
+        <div id="calibMsg" class="warn" style="display:none"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="card">
+    <h2><span class="stepno">2</span>細胞画像 ― 視野を検出して正方形に切り取る</h2>
+    <p class="sub">画像を開くと<strong>明るい視野円を自動検出</strong>します（<strong>緑＝円、赤＝切り取り範囲</strong>）。円の内側だけを切り取るようにします。緑の円と赤い枠を必ず確認してください（ずれると丸枠が入ることがあります）。複数枚では、一番小さい円に合わせてサイズをそろえます。</p>
+    <div class="grid">
+      <div>
+        <div class="drop">
+          <input type="file" id="cellFile" accept="image/*" multiple>
+          <p>細胞画像を選んでください（複数選択可）</p>
+        </div>
+        <div id="cellLoadError" class="warn" style="display:none"></div>
+        <div id="cellEmpty" class="empty-note">まだ画像が読み込まれていません</div>
+        <canvas id="cellCanvas" class="view" style="display:none"></canvas>
+        <p class="legend" id="cellLegend" style="display:none"><b class="c1">緑の円</b>＝視野円　<b class="c2">赤の四角形</b>＝切り取り範囲（円の内側）</p>
+        <div class="detect-info" id="detectInfo" style="display:none"></div>
+        <div class="detect-info" id="unifyInfo" style="display:none"></div>
+        <div id="clampWarn" class="warn" style="display:none"></div>
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+      <div>
+        <label class="f" for="detectMode">視野円の検出方法</label>
+        <select id="detectMode">
+          <option value="auto" selected>自動（画像ごとに明るさを判定・推奨）</option>
+          <option value="manual">手動（下のしきい値を使う）</option>
+        </select>
+        <p class="hint">自動で合わないときだけ手動に切り替えてください。</p>
+        <label class="f" for="thresh">手動のしきい値（明るさ） <span class="val" id="threshVal">40</span></label>
+        <input type="range" id="thresh" min="10" max="160" value="40" disabled>
+        <p class="hint">手動のとき、ここを動かして「再検出」を押してください。</p>
+        <div class="row">
+          <button class="btn" id="redetect" type="button" disabled>再検出</button>
+          <button class="btn" id="centerBtn" type="button" disabled>中心に戻す</button>
+        </div>
+        <label class="f" for="cxAdj">中心の左右ずれ <span class="val" id="cxVal">0</span> px</label>
+        <input type="range" id="cxAdj" min="-200" max="200" value="0" disabled>
+        <label class="f" for="cyAdj">中心の上下ずれ <span class="val" id="cyVal">0</span> px</label>
+        <input type="range" id="cyAdj" min="-200" max="200" value="0" disabled>
+        <label class="f" for="rAdj">円の大きさの補正 <span class="val" id="rVal">0%</span></label>
+        <input type="range" id="rAdj" min="-20" max="20" value="0" disabled>
+        <p class="hint">緑の円が視野の縁とずれる場合に調整してください。</p>
+        <label class="f" for="cropRatio">切り取りの大きさ（円の直径に対して） <span class="val" id="cropVal">68%</span></label>
+        <input type="range" id="cropRatio" min="40" max="68" value="68" disabled>
+        <p class="hint">円に内接する上限は約68.6%（直径÷√2×0.97）なので、スライダーの上限を68%にしています。68%なら四隅も円の内側に収まります。</p>
+        <label class="f" for="unifyMode">切り取りサイズのそろえ方（複数枚のとき）</label>
+        <select id="unifyMode">
+          <option value="unify" selected>全画像でそろえる（一番小さい円に合わせる）</option>
+          <option value="each">画像ごとに円に合わせる</option>
+        </select>
+        <p class="hint">「そろえる」では一番小さい円の大きさで全画像を切り取り、縮尺をそろえます。中心は各画像の検出中心です。</p>
+        <label class="f" for="outSize">出力サイズ</label>
+        <select id="outSize">
+          <option value="1000" selected>1000 × 1000 px（レポート向け・毎回同じ）</option>
+          <option value="800">800 × 800 px</option>
+          <option value="1200">1200 × 1200 px</option>
+          <option value="0">切り取ったままの大きさ</option>
+        </select>
+        <label class="f" for="barLen">スケールバーの長さ</label>
+        <select id="barLen">
+          <option value="20">20 µm</option>
+          <option value="50">50 µm</option>
+          <option value="100" selected>100 µm</option>
+          <option value="200">200 µm</option>
+        </select>
+        <label class="f" for="barColor">スケールバーの色</label>
+        <select id="barColor">
+          <option value="black" selected>黒（明るい視野向け）</option>
+          <option value="white">白（暗い視野向け）</option>
+        </select>
+        <div id="calibWarn" class="warn">⚠ 校正値（μm/px）が未設定です。切り取りはできますが、スケールバーは付きません。</div>
+        <div id="resWarn" class="warn" style="display:none"></div>
+        <div id="barWarn" class="warn" style="display:none"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="card">
+    <h2><span class="stepno">3</span>結果を確認して保存</h2>
+    <p class="sub">下の<strong>保存用画像を長押し</strong>して保存してください。共有機能はありません。</p>
+    <div id="outEmpty" class="empty-note">細胞画像を読み込むと、ここに結果が表示されます</div>
+    <div class="outwrap" id="outWrap" style="display:none"><canvas id="outCanvas"></canvas></div>
+    <p class="hint" id="outInfo" style="margin-top:10px"></p>
+    <div class="save-note" id="saveNote" style="display:none">
+      <strong>保存のしかた：</strong>保存用画像を<strong>長押し</strong>し、iPhoneは「写真に追加」、Androidは「画像を保存」を選んでください。設定を変えると画像も作り直されます。
+    </div>
+    <p class="f" id="saveGalleryTitle" style="display:none;margin:16px 0 0">保存用画像（長押しで保存）</p>
+    <div class="save-gallery" id="saveGallery"></div>
+    <details>
+      <summary>うまくいかないとき</summary>
+      <p class="hint">・円がずれる →「再検出」。合わなければ手動でしきい値を調整。<br>・少しだけずれる → 中心・大きさのスライダーで微調整。<br>・スケールバーが合わない → 校正の2点と目盛りの読みを確認。<br>・長押しメニューが出ない → プレビューではなく下の「保存用画像」を長押し。</p>
+    </details>
+  </section>
+
+  <footer>顕微鏡画像トリミング＆スケールバー Ver.1</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+
+// ---------- state ----------
+var umPerPx=null;
+var calibImg=null, calibPts=[], calibScale=1;
+var calibImgSize=null; // {w,h} 校正画像のサイズ（細胞画像とのサイズ違い警告用）
+var umFromManual=false; // μm/px が直接入力によるものか（サイズ確認ができない）
+var calibKnownUm=null; // 校正計算に使った2点間の実距離（µm）。結果欄に明示する
+var pendingPt=null, calibDragging=false;
+var cellItems=[]; // {file,img,name}
+var curIdx=-1;
+var det=null; // {cx,cy,r} in original px for current image
+var baseDet=null;
+
+// ---------- helpers ----------
+function revokeImgUrl(img){
+  if(img && img.src && img.src.indexOf("blob:")===0){ try{ URL.revokeObjectURL(img.src); }catch(err){} }
+}
+function loadImageFromFile(file, cb){
+  var url=URL.createObjectURL(file);
+  var img=new Image();
+  img.onload=function(){ cb(img,url); };
+  img.onerror=function(){ URL.revokeObjectURL(url); cb(null,null); };
+  img.src=url;
+}
+function fitCanvas(canvas, img, maxW){
+  var scale=Math.min(1, maxW/img.naturalWidth);
+  canvas.width=Math.round(img.naturalWidth*scale);
+  canvas.height=Math.round(img.naturalHeight*scale);
+  return scale;
+}
+function updateCalibUI(){
+  var box=$("calibResult");
+  if(umPerPx){
+    // 有効数字4桁で表示する。小数第3位までの表示だと、高倍率
+    // （µm/px が 0.046 前後）のときに表示値を書き写して直接入力すると
+    // 約1%ずれてしまうため。
+    var sub="この値でスケールバーを描きます";
+    if(!umFromManual && calibKnownUm){
+      // 2点目を決めた瞬間に「2点間の実際の長さ」欄の値で計算されるので、
+      // どの長さとして計算したかを結果欄に明示し、入力し忘れに気づけるようにする
+      sub="（2点間 = "+calibKnownUm+" µm として計算）この値でスケールバーを描きます";
+    }
+    box.innerHTML='校正値：<span class="big">'+umPerPx.toPrecision(4)+' µm/px</span><br><span style="font-size:.85rem">'+sub+'</span>';
+    $("calibWarn").style.display="none";
+  }else{
+    box.innerHTML='校正値：<span class="big">未設定</span><br><span style="font-size:.85rem">2点を指定すると自動で計算されます</span>';
+    $("calibWarn").style.display="block";
+  }
+  updateResWarn();
+  renderOutput();
+}
+
+// ---------- 警告表示（解像度・スケールバー） ----------
+// 画像サイズの比較：縦向きと横向き（幅と高さを入れ替えた組み合わせ）は
+// 同じ撮影条件とみなす（µm/px はどちらの向きでも同じため）
+function sameImgSize(w1,h1,w2,h2){
+  return (w1===w2&&h1===h2)||(w1===h2&&h1===w2);
+}
+function updateResWarn(){
+  var box=$("resWarn"); if(!box) return;
+  // 細胞画像が無いときはサイズ確認の対象が無いので警告を出さない
+  // （全部の読み込みに失敗したとき、古い警告が残らないようにするためでもある）
+  if(!cellItems.length){ box.style.display="none"; return; }
+  var msgs=[];
+  // 細胞画像どうしのサイズ違い（校正の有無や直接入力かどうかによらず確認する。
+  // サイズが違う画像が混ざると、切り取りサイズの統一が px 単位では意味を持たない）
+  if(cellItems.length>=2){
+    var ref=cellItems[0];
+    var diff=[];
+    cellItems.forEach(function(it){
+      if(!sameImgSize(it.img.naturalWidth,it.img.naturalHeight,ref.img.naturalWidth,ref.img.naturalHeight)){
+        diff.push(it.name+"（"+it.img.naturalWidth+"×"+it.img.naturalHeight+" px）");
+      }
+    });
+    if(diff.length){
+      msgs.push("細胞画像どうしで画像サイズが異なる画像があります（基準："+ref.name+" "+ref.img.naturalWidth+"×"+ref.img.naturalHeight+" px／異なる画像："+diff.join("、")+"）。サイズが違うと切り取りサイズの統一やスケールバーの長さが正しくそろいません。同じスマホ・同じズーム・同じ画像サイズで撮った画像を使ってください。");
+    }
+  }
+  if(umPerPx){
+    if(umFromManual){
+      msgs.push("μm/px を直接入力した場合、校正画像との画像サイズの違いは自動で確認できません。その値が同じ撮影条件・同じ画像サイズで得たものか確認してください。");
+    }else if(calibImgSize && cellItems.length){
+      var bad=[];
+      cellItems.forEach(function(it){
+        if(!sameImgSize(it.img.naturalWidth,it.img.naturalHeight,calibImgSize.w,calibImgSize.h)) bad.push(it.name);
+      });
+      if(bad.length){
+        msgs.push("校正画像（"+calibImgSize.w+"×"+calibImgSize.h+" px）と画像サイズが異なる画像が "+bad.length+" 枚あります（"+bad.join("、")+"）。サイズが違うとスケールバーの長さがずれ、サイズ統一も正しく行えません。同じスマホ・同じズーム・同じ画像サイズで撮った画像を使ってください。");
+      }
+    }
+  }
+  if(msgs.length){
+    box.style.display="block";
+    box.textContent="⚠ "+msgs.join(" ");
+  }else{
+    box.style.display="none";
+  }
+}
+function updateBarWarn(){
+  var box=$("barWarn"); if(!box) return;
+  if(!umPerPx || !cellItems.length){ box.style.display="none"; return; }
+  var outSel=parseInt($("outSize").value,10);
+  var barUm=parseFloat($("barLen").value);
+  // 表示中の画像だけでなく全画像を確認する。「画像ごとに円に合わせる」
+  // モードでは切り取り一辺が画像ごとに違うため、他の画像でだけ
+  // はみ出したり短すぎたりすることがある
+  var tooLong=[], tooShort=[];
+  cellItems.forEach(function(it){
+    var d=detFor(it); if(!d) return;
+    var g=cropGeomFor(it,d); if(!g) return;
+    var outSize=outSel>0?outSel:g.side;
+    var barPx=(barUm/umPerPx)*(outSize/g.side);
+    if(barPx>outSize*0.6) tooLong.push(it.name);
+    else if(barPx<15) tooShort.push(it.name);
+  });
+  var msgs=[];
+  if(tooLong.length){
+    msgs.push("スケールバーが長すぎる画像があります（"+tooLong.join("、")+"）。画像からはみ出すおそれがあるので、短い長さを選んでください。");
+  }
+  if(tooShort.length){
+    msgs.push("スケールバーが短すぎる画像があります（"+tooShort.join("、")+"）。見えにくいので、長い長さを選んでください。");
+  }
+  if(msgs.length){
+    box.style.display="block";
+    box.textContent="⚠ "+msgs.join(" ");
+  }else{
+    box.style.display="none";
+  }
+}
+function updateClampWarn(){
+  var box=$("clampWarn"); if(!box) return;
+  if(!cellItems.length){ box.style.display="none"; return; }
+  // 表示中の画像だけでなく、全画像を確認し、該当するファイル名を出す
+  var clampedNames=[];
+  cellItems.forEach(function(it){
+    var d=detFor(it);
+    if(!d) return;
+    var g=cropGeomFor(it, d);
+    if(g && g.clamped) clampedNames.push(it.name);
+  });
+  if(clampedNames.length){
+    box.style.display="block";
+    box.textContent="⚠ 円が画像の端に寄っているため、切り取り範囲を内側へずらした画像があります（"+clampedNames.join("、")+"）。赤い枠の位置を確認してください。丸枠が入る可能性があります。";
+  }else{
+    box.style.display="none";
+  }
+}
+
+// ---------- Step 1: calibration ----------
+$("calibFile").addEventListener("change",function(e){
+  var f=e.target.files[0];
+  e.target.value=""; // 同じファイルを選び直せるようにリセット
+  if(!f) return;
+  loadImageFromFile(f,function(img){
+    var errBox=$("calibLoadError");
+    if(!img){
+      errBox.style.display="block";
+      errBox.textContent="⚠ 「"+f.name+"」を読み込めませんでした。対応していない形式（HEICなど）の可能性があります。JPEG/PNG で保存し直してください。";
+      return;
+    }
+    errBox.style.display="none";
+    var hadCalib=!!umPerPx;
+    revokeImgUrl(calibImg);
+    calibImg=img;
+    // calibImgSize はここでは更新しない。μm/px を計算した時点
+    // （calcUmPerPx）で、その計算に使った画像のサイズを記録する。
+    // 読み込んだだけで更新すると、まだ2点を置き直していないのに
+    // サイズ確認の基準が新しい画像へずれてしまうため。
+    calibPts=[]; pendingPt=null; $("loupeBar").style.display="none"; $("calibLoupe").style.display="none";
+    var cmsg=$("calibMsg");
+    if(hadCalib){
+      cmsg.style.display="block";
+      cmsg.textContent="⚠ 新しい校正画像を読み込みました。校正値（μm/px）は前の校正値のままです。2点を置き直してください。";
+    }else{
+      cmsg.style.display="none";
+    }
+    $("calibEmpty").style.display="none";
+    $("calibLegend").style.display="block";
+    var c=$("calibCanvas"); c.style.display="block";
+    drawCalib();
+    updateResWarn();
+  });
+});
+function drawCalib(){
+  if(!calibImg) return;
+  var c=$("calibCanvas");
+  var wrapW=c.parentElement.clientWidth||640;
+  var scale=fitCanvas(c,calibImg,wrapW);
+  calibScale=scale;
+  var ctx=c.getContext("2d");
+  ctx.drawImage(calibImg,0,0,c.width,c.height);
+  calibPts.forEach(function(p,i){
+    var x=p.x*scale,y=p.y*scale;
+    ctx.beginPath(); ctx.arc(x,y,9,0,Math.PI*2);
+    ctx.fillStyle="#e4572e"; ctx.fill();
+    ctx.lineWidth=2.5; ctx.strokeStyle="#fff"; ctx.stroke();
+    ctx.fillStyle="#fff"; ctx.font="bold 11px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(String(i+1),x,y);
+  });
+  if(calibPts.length===2){
+    ctx.beginPath();
+    ctx.moveTo(calibPts[0].x*scale,calibPts[0].y*scale);
+    ctx.lineTo(calibPts[1].x*scale,calibPts[1].y*scale);
+    ctx.lineWidth=2; ctx.strokeStyle="#e4572e"; ctx.stroke();
+  }
+  // 仮の点（未決定）：二重丸＋十字で、決定済みの点と区別する
+  if(pendingPt){
+    var px=pendingPt.x*scale, py=pendingPt.y*scale;
+    ctx.beginPath(); ctx.arc(px,py,13,0,Math.PI*2);
+    ctx.lineWidth=3; ctx.strokeStyle="#fff"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(px,py,13,0,Math.PI*2);
+    ctx.lineWidth=2; ctx.strokeStyle="#0c6b5e"; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(px-20,py); ctx.lineTo(px+20,py);
+    ctx.moveTo(px,py-20); ctx.lineTo(px,py+20);
+    ctx.lineWidth=2; ctx.strokeStyle="#0c6b5e"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(px,py,3,0,Math.PI*2);
+    ctx.fillStyle="#0c6b5e"; ctx.fill();
+  }
+}
+
+// ---------- Step 1 loupe: 離しても消えないルーペ＋仮置き→決定 ----------
+// 以前は「触れている間だけ拡大＋離した瞬間に点が置かれる」ため、指を離す
+// 動きで位置がずれ、狙った目盛りに点を置けなかった。
+// 改善: ドラッグで仮の点を置き、指を離してもルーペと仮の点は残す。
+// 矢印ボタンで微調整し、「この位置で決定」を押して初めて点が確定する。
+function calibEventPoint(e){
+  var c=$("calibCanvas"), rect=c.getBoundingClientRect();
+  return {
+    x:(e.clientX-rect.left)*(calibImg.naturalWidth/rect.width),
+    y:(e.clientY-rect.top)*(calibImg.naturalHeight/rect.height),
+    cssX:e.clientX-rect.left, cssY:e.clientY-rect.top,
+    dispScale:rect.width/calibImg.naturalWidth
+  };
+}
+function clampPt(p){
+  p.x=Math.max(0,Math.min(calibImg.naturalWidth,p.x));
+  p.y=Math.max(0,Math.min(calibImg.naturalHeight,p.y));
+  return p;
+}
+// 任意の元画像座標についてルーペを描く（イベントがなくても呼べる）
+function renderLoupe(pt){
+  if(!calibImg||!pt) return;
+  var L=$("calibLoupe");
+  var mag=parseFloat($("loupeZoom").value);
+  if(!mag){ L.style.display="none"; return; }
+  L.style.display="block";
+  var size=L.clientWidth||220;
+  var c=$("calibCanvas"), rect=c.getBoundingClientRect();
+  var dispScale=rect.width/calibImg.naturalWidth;
+  var cssX=pt.x*dispScale;
+  var cssY=pt.y*(rect.height/calibImg.naturalHeight);
+  var srcW=size/(dispScale*mag), srcH=srcW;
+  var sx=pt.x-srcW/2, sy=pt.y-srcH/2;
+  sx=Math.max(0,Math.min(Math.max(0,calibImg.naturalWidth-srcW),sx));
+  sy=Math.max(0,Math.min(Math.max(0,calibImg.naturalHeight-srcH),sy));
+  var ctx=L.getContext("2d"), IW=L.width;
+  ctx.fillStyle="#000"; ctx.fillRect(0,0,IW,IW);
+  ctx.drawImage(calibImg,sx,sy,srcW,srcH,0,0,IW,IW);
+  // すでに置いた点が拡大範囲に入っていれば一緒に表示
+  calibPts.forEach(function(p2,i){
+    var lx=(p2.x-sx)/srcW*IW, ly=(p2.y-sy)/srcH*IW;
+    if(lx<-24||ly<-24||lx>IW+24||ly>IW+24) return;
+    ctx.beginPath(); ctx.arc(lx,ly,20,0,Math.PI*2);
+    ctx.fillStyle="#e4572e"; ctx.fill();
+    ctx.lineWidth=5; ctx.strokeStyle="#fff"; ctx.stroke();
+    ctx.fillStyle="#fff"; ctx.font="bold 24px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(String(i+1),lx,ly);
+  });
+  // 照準（仮の点の位置）
+  var ccx=(pt.x-sx)/srcW*IW, ccy=(pt.y-sy)/srcH*IW;
+  ctx.beginPath();
+  ctx.moveTo(ccx-30,ccy); ctx.lineTo(ccx+30,ccy);
+  ctx.moveTo(ccx,ccy-30); ctx.lineTo(ccx,ccy+30);
+  ctx.lineWidth=3; ctx.strokeStyle="rgba(12,107,94,0.95)"; ctx.stroke();
+  ctx.beginPath(); ctx.arc(ccx,ccy,10,0,Math.PI*2);
+  ctx.lineWidth=3; ctx.strokeStyle="rgba(12,107,94,0.95)"; ctx.stroke();
+  // ルーペ本体は点の上に表示して、指や点そのもので隠れないようにする
+  var stage=$("calibStage");
+  var lx=c.offsetLeft+cssX-size/2;
+  var ly=c.offsetTop+cssY-size-16;
+  if(ly<c.offsetTop-8) ly=c.offsetTop+cssY+16;
+  lx=Math.max(0,Math.min(Math.max(0,stage.clientWidth-size),lx));
+  L.style.left=lx+"px"; L.style.top=ly+"px";
+}
+function setPending(pt){
+  pendingPt=clampPt({x:pt.x,y:pt.y});
+  $("loupeBar").style.display="block";
+  drawCalib();
+  renderLoupe(pendingPt);
+}
+function clearPending(){
+  pendingPt=null; calibDragging=false;
+  $("loupeBar").style.display="none";
+  $("calibLoupe").style.display="none";
+  drawCalib();
+}
+function hideLoupePreview(){
+  // 仮の点がある間は、ホバーが外れてもルーペを消さない
+  if(pendingPt) return;
+  $("calibLoupe").style.display="none";
+}
+$("calibCanvas").addEventListener("pointerdown",function(e){
+  if(!calibImg) return;
+  e.preventDefault();
+  calibDragging=true;
+  try{ $("calibCanvas").setPointerCapture(e.pointerId); }catch(err){}
+  // すでに2点ある場合の差し替えは「決定」時に行う（キャンセルで既存の2点を失わないため）
+  var p=calibEventPoint(e);
+  setPending(p);
+});
+$("calibCanvas").addEventListener("pointermove",function(e){
+  if(!calibImg) return;
+  if(calibDragging){
+    var p=calibEventPoint(e);
+    setPending(p);
+  }else if(e.pointerType==="mouse" && !pendingPt){
+    // マウスのホバーではプレビューだけ出す（点は置かない）
+    var hp=calibEventPoint(e);
+    renderLoupe(hp);
+  }
+});
+$("calibCanvas").addEventListener("pointerup",function(){
+  // ここが今回の肝：指を離してもルーペも仮の点も消さない。
+  // 確定は「この位置で決定」ボタンだけが行う。
+  calibDragging=false;
+  if(pendingPt) renderLoupe(pendingPt);
+});
+$("calibCanvas").addEventListener("pointercancel",function(){
+  calibDragging=false;
+  if(pendingPt) renderLoupe(pendingPt);
+});
+$("calibCanvas").addEventListener("pointerleave",hideLoupePreview);
+$("loupeZoom").addEventListener("change",function(){
+  if(pendingPt) renderLoupe(pendingPt);
+  else $("calibLoupe").style.display="none";
+});
+$("confirmPt").addEventListener("click",function(){
+  if(!pendingPt) return;
+  if(calibPts.length>=2) calibPts=[];
+  calibPts.push({x:pendingPt.x,y:pendingPt.y});
+  pendingPt=null;
+  $("loupeBar").style.display="none";
+  $("calibLoupe").style.display="none";
+  drawCalib();
+  calcUmPerPx();
+});
+$("cancelPt").addEventListener("click",clearPending);
+document.querySelectorAll("[data-nudge]").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    if(!pendingPt) return;
+    var parts=btn.getAttribute("data-nudge").split(",");
+    var step=parseFloat($("nudgeStep").value)||3;
+    pendingPt.x+=parseFloat(parts[0])*step;
+    pendingPt.y+=parseFloat(parts[1])*step;
+    clampPt(pendingPt);
+    drawCalib();
+    renderLoupe(pendingPt);
+  });
+});
+function calcUmPerPx(){
+  if(calibPts.length!==2) return;
+  var known=parseFloat($("knownUm").value);
+  if(!known||known<=0) return;
+  var dx=calibPts[0].x-calibPts[1].x, dy=calibPts[0].y-calibPts[1].y;
+  var dist=Math.sqrt(dx*dx+dy*dy);
+  var msg=$("calibMsg");
+  if(dist<5){
+    msg.style.display="block";
+    msg.textContent="⚠ 2点が近すぎます（5 px未満）。離れた目盛りを選んでください。校正値は前のままです。";
+    return;
+  }
+  msg.style.display="none";
+  umPerPx=known/dist;
+  umFromManual=false;
+  calibKnownUm=known;
+  // サイズ確認の基準は、μm/px を計算したこの時点で記録する
+  // （校正画像を読み込んだ時点ではない）
+  if(calibImg) calibImgSize={w:calibImg.naturalWidth,h:calibImg.naturalHeight};
+  $("manualUmPx").value=umPerPx.toPrecision(4);
+  updateCalibUI();
+}
+$("knownUm").addEventListener("input",calcUmPerPx);
+$("clearPts").addEventListener("click",function(){ calibPts=[]; pendingPt=null; $("loupeBar").style.display="none"; $("calibLoupe").style.display="none"; drawCalib(); });
+$("manualUmPx").addEventListener("input",function(){
+  var v=parseFloat(this.value);
+  umPerPx=(v&&v>0)?v:null;
+  umFromManual=!!umPerPx;
+  calibKnownUm=null; // 直接入力では「2点間 = … µm として計算」の注記は出さない
+  updateCalibUI();
+});
+
+// ---------- Step 2: detection ----------
+// 明るい視野領域を検出し、そこから円の中心と半径を推定する。
+// 手順: ①縮小して平滑化 ②明るさの境目(しきい値)を決める
+//       ③各行・各列で「最も長い明るい区間」を取る(試料の暗い部分や
+//         円の外の明るいゴミは区間として短いので無視できる)
+//       ④有意な行・列を連続したまとまりに分け、視野円のまとまりだけを
+//         使って中心と半径を推定する。円の外に入った光（漏れ光・反射）は
+//         別のまとまりになるか、区間の中央が中心から外れるので、
+//         広がりの推定に混ざらない
+function median(arr){
+  if(!arr.length) return NaN;
+  var a=arr.slice().sort(function(p,q){return p-q});
+  var m=Math.floor(a.length/2);
+  return a.length%2? a[m] : (a[m-1]+a[m])/2;
+}
+function fallbackDet(img, threshUsed){
+  return {cx:img.naturalWidth/2, cy:img.naturalHeight/2,
+          r:Math.min(img.naturalWidth,img.naturalHeight)/2,
+          fallback:true, threshUsed:threshUsed||null};
+}
+function detectField(img){
+  var W=400, scale=W/img.naturalWidth, H=Math.round(img.naturalHeight*scale);
+  if(H<40) return fallbackDet(img,null);
+  var oc=document.createElement("canvas"); oc.width=W; oc.height=H;
+  var octx=oc.getContext("2d"); octx.drawImage(img,0,0,W,H);
+  var data;
+  try{ data=octx.getImageData(0,0,W,H).data; }catch(err){ return fallbackDet(img,null); }
+  // luminance
+  var lum=new Float32Array(W*H), hist=new Float32Array(256), total=W*H, sum=0;
+  for(var i=0;i<total;i++){
+    var v=0.299*data[i*4]+0.587*data[i*4+1]+0.114*data[i*4+2];
+    lum[i]=v; hist[Math.max(0,Math.min(255,Math.round(v)))]++; sum+=v;
+  }
+  // light blur (3x3, one pass) to soften cell texture / noise
+  var bl=new Float32Array(W*H);
+  for(var y=0;y<H;y++) for(var x=0;x<W;x++){
+    var s=0,n=0;
+    for(var dy=-1;dy<=1;dy++) for(var dx=-1;dx<=1;dx++){
+      var xx=x+dx, yy=y+dy;
+      if(xx>=0&&xx<W&&yy>=0&&yy<H){ s+=lum[yy*W+xx]; n++; }
+    }
+    bl[y*W+x]=s/n;
+  }
+  lum=bl;
+  // ---- threshold ----
+  var manual=($("detectMode")&&$("detectMode").value==="manual");
+  var thresh;
+  if(manual){
+    thresh=parseInt($("thresh").value,10);
+  }else{
+    // Otsu on the histogram
+    var mean=sum/total, wB=0, sumB=0, best=-1, otsu=Math.round(mean);
+    for(var t=0;t<256;t++){
+      wB+=hist[t]; if(!wB) continue;
+      var wF=total-wB; if(!wF) break;
+      sumB+=t*hist[t];
+      var mB=sumB/wB, mF=(sum-sumB)/wF, between=wB*wF*(mB-mF)*(mB-mF);
+      if(between>best){ best=between; otsu=t; }
+    }
+    // しきい値は Otsu の値のみを使う（英語版と処理を統一。
+    // 四隅の明るさを使う処理は削除した）
+    thresh=otsu;
+    if(!(thresh>5&&thresh<250)) thresh=Math.round(mean);
+  }
+  // ---- longest bright run per row / column (small dark gaps bridged) ----
+  var GAP=5;
+  function longestRun(get, len){
+    var bestStart=-1, bestLen=0, runStart=-1, lastBright=-1, gap=0;
+    for(var k=0;k<len;k++){
+      if(get(k)>thresh){
+        if(runStart<0){ runStart=k; gap=0; }
+        lastBright=k; gap=0;
+        var L=lastBright-runStart+1;
+        if(L>bestLen){ bestLen=L; bestStart=runStart; }
+      }else if(runStart>=0){
+        gap++;
+        if(gap>GAP){ runStart=-1; gap=0; }
+      }
+    }
+    return bestLen? {start:bestStart, end:bestStart+bestLen-1, len:bestLen} : null;
+  }
+  var rows=[], maxRowLen=0, brightCount=0;
+  for(var ry=0;ry<H;ry++){
+    (function(yy){
+      var run=longestRun(function(x){ return lum[yy*W+x]; }, W);
+      if(run){ rows.push({y:yy, mid:(run.start+run.end)/2, len:run.len, start:run.start, end:run.end}); if(run.len>maxRowLen) maxRowLen=run.len; }
+    })(ry);
+  }
+  var cols=[], maxColLen=0;
+  for(var rx=0;rx<W;rx++){
+    (function(xx){
+      var run=longestRun(function(y){ return lum[y*W+xx]; }, H);
+      if(run){ cols.push({x:xx, mid:(run.start+run.end)/2, len:run.len, start:run.start, end:run.end}); if(run.len>maxColLen) maxColLen=run.len; }
+    })(rx);
+  }
+  for(var j=0;j<total;j++) if(lum[j]>thresh) brightCount++;
+  var brightFrac=brightCount/total;
+  if(!rows.length||!cols.length||maxRowLen<W*0.25||maxColLen<H*0.25||brightFrac<0.08||brightFrac>0.97){
+    return fallbackDet(img, thresh);
+  }
+  // ---- centre & radius from the runs ----
+  // 有意な行・列（最長区間の25%以上）を座標の連続したまとまりに分け、
+  // 区間の長さの合計が最大のまとまり＝視野円のものだけを使う。
+  // 円の外の光（接眼レンズ周りの漏れ光や反射）は円と離れた場所に
+  // 別のまとまりを作るため、中心・広がりの推定から外れる。
+  // （以前は有意な行・列すべてから広がりを取っていたため、円の外の
+  //   明るい部分に引っ張られて中心が大きくずれていた）
+  function mainBand(items, maxLen, key){
+    var sig=items.filter(function(it){ return it.len>=maxLen*0.25; });
+    if(!sig.length) return items;
+    var groups=[[sig[0]]];
+    for(var i=1;i<sig.length;i++){
+      if(sig[i][key]-groups[groups.length-1][groups[groups.length-1].length-1][key]<=8) groups[groups.length-1].push(sig[i]);
+      else groups.push([sig[i]]);
+    }
+    var bestGroup=groups[0], bestSum=-1;
+    groups.forEach(function(g){
+      var ssum=0;
+      g.forEach(function(it){ ssum+=it.len; });
+      if(ssum>bestSum){ bestSum=ssum; bestGroup=g; }
+    });
+    return bestGroup;
+  }
+  var bandRows=mainBand(rows, maxRowLen, "y");
+  var bandCols=mainBand(cols, maxColLen, "x");
+  // 割合の基準は、選んだまとまりの中での最長区間に取り直す
+  // （円の外に円より長い区間があっても割合が狂わないように）
+  var bMaxRowLen=0, bMaxColLen=0;
+  bandRows.forEach(function(rw){ if(rw.len>bMaxRowLen) bMaxRowLen=rw.len; });
+  bandCols.forEach(function(cl){ if(cl.len>bMaxColLen) bMaxColLen=cl.len; });
+  // rows with long chords: their midpoints sit on the vertical centre line
+  var rowMids=[], colMids=[];
+  bandRows.forEach(function(rw){ if(rw.len>=bMaxRowLen*0.5) rowMids.push(rw.mid); });
+  bandCols.forEach(function(cl){ if(cl.len>=bMaxColLen*0.5) colMids.push(cl.mid); });
+  var cxMid=median(rowMids), cyMid=median(colMids);
+  // 広がり（上下・左右の端）は、区間の中央が中心付近にある行・列だけで測る。
+  // 円と同じ行・列にあっても横にずれた場所にある光は、中央が外れるので除ける
+  var extRows=bandRows.filter(function(rw){ return Math.abs(rw.mid-cxMid)<=bMaxRowLen*0.5; });
+  if(!extRows.length) extRows=bandRows;
+  var extCols=bandCols.filter(function(cl){ return Math.abs(cl.mid-cyMid)<=bMaxColLen*0.5; });
+  if(!extCols.length) extCols=bandCols;
+  var rowTop=Infinity, rowBot=-Infinity, colL=Infinity, colR=-Infinity;
+  extRows.forEach(function(rw){ if(rw.y<rowTop)rowTop=rw.y; if(rw.y>rowBot)rowBot=rw.y; });
+  extCols.forEach(function(cl){ if(cl.x<colL)colL=cl.x; if(cl.x>colR)colR=cl.x; });
+  var cxS=(cxMid+(colL+colR)/2)/2;
+  var cyS=(cyMid+(rowTop+rowBot)/2)/2;
+  // 半径は「弦の半分」と「中心からの距離」から各行・各列ごとに求め、
+  // その中央値を採る。端の行の有無に左右されず、外れ値にも強い。
+  // （以前の方法は端の行・列の広がりから補正しており、半径を大きく
+  //   見積もって切り取り枠が円の外へ出ることがあった）
+  var rEst=[];
+  bandRows.forEach(function(rw){
+    if(rw.len>=bMaxRowLen*0.5){ var dy=rw.y-cyS; rEst.push(Math.sqrt((rw.len/2)*(rw.len/2)+dy*dy)); }
+  });
+  bandCols.forEach(function(cl){
+    if(cl.len>=bMaxColLen*0.5){ var dx=cl.x-cxS; rEst.push(Math.sqrt((cl.len/2)*(cl.len/2)+dx*dx)); }
+  });
+  var rS=median(rEst);
+  if(!isFinite(rS)||rS<=0){
+    rS=(((colR-colL)+(rowBot-rowTop))/4)/Math.sqrt(1-0.25*0.25);
+  }
+  // 検出誤差（縁のぼかし等）を見込んで半径を少し小さめに使う
+  rS*=0.99;
+  var minSide=Math.min(W,H);
+  if(!isFinite(cxS)||!isFinite(cyS)||!isFinite(rS)||rS<minSide*0.15||rS>minSide*0.75){
+    return fallbackDet(img, thresh);
+  }
+  return {cx:cxS/scale, cy:cyS/scale, r:rS/scale, fallback:false, threshUsed:thresh};
+}
+
+$("cellFile").addEventListener("change",function(e){
+  var files=Array.prototype.slice.call(e.target.files||[]);
+  e.target.value=""; // 同じファイルを選び直せるようにリセット
+  if(!files.length) return;
+  var oldItems=cellItems;
+  cellItems=[]; curIdx=-1; det=null; baseDet=null;
+  clearGallery(); $("saveNote").style.display="none";
+  var done=0, failedNames=[];
+  var loaded=new Array(files.length);
+  files.forEach(function(f,idx){
+    loadImageFromFile(f,function(img){
+      done++;
+      if(img) loaded[idx]={file:f,img:img,name:f.name.replace(/\.[^.]+$/,""),adj:{dx:0,dy:0,dr:0}};
+      else failedNames.push(f.name);
+      if(done===files.length){
+        oldItems.forEach(function(it){ revokeImgUrl(it.img); });
+        cellItems=loaded.filter(Boolean);
+        // 読み込み失敗の表示
+        var errBox=$("cellLoadError");
+        if(failedNames.length){
+          errBox.style.display="block";
+          errBox.textContent="⚠ 読み込めなかった画像："+failedNames.join("、")+"。対応していない形式（HEICなど）の可能性があります。JPEG/PNG で保存し直してください。";
+        }else{
+          errBox.style.display="none";
+        }
+        // 全画像を先に検出しておく（切り取りサイズの統一に使う）
+        cellItems.forEach(function(it){ var d=detectField(it.img); it.detCache=d||fallbackDet(it.img,null); });
+        if(cellItems.length){
+          selectCell(0);
+        }else{
+          // 全部失敗したらプレビューを空に戻す
+          $("cellEmpty").style.display="block";
+          $("cellCanvas").style.display="none";
+          $("cellLegend").style.display="none";
+          $("detectInfo").style.display="none";
+          $("unifyInfo").style.display="none";
+          $("clampWarn").style.display="none";
+          $("barWarn").style.display="none";
+          $("resWarn").style.display="none";
+          $("outEmpty").style.display="block";
+          $("outWrap").style.display="none";
+          $("outInfo").textContent="";
+        }
+        renderThumbs();
+        updateResWarn();
+      }
+    });
+  });
+});
+function renderThumbs(){
+  var t=$("thumbs"); t.innerHTML="";
+  cellItems.forEach(function(it,idx){
+    var fig=document.createElement("figure");
+    if(idx===curIdx) fig.className="sel";
+    var im=document.createElement("img");
+    im.src=it.img.src; im.alt=it.name;
+    im.draggable=false;
+    im.addEventListener("click",function(){ selectCell(idx); renderThumbs(); });
+    var cap=document.createElement("figcaption"); cap.textContent=it.name;
+    fig.appendChild(im); fig.appendChild(cap); t.appendChild(fig);
+  });
+}
+function selectCell(idx){
+  curIdx=idx;
+  var it=cellItems[idx]; if(!it) return;
+  $("cellEmpty").style.display="none";
+  $("cellLegend").style.display="block";
+  $("cellCanvas").style.display="block";
+  ["redetect","cxAdj","cyAdj","rAdj","cropRatio"].forEach(function(id){ $(id).disabled=false; });
+  $("centerBtn").disabled=false;
+  // 中心ずれスライダーの範囲は画像サイズに合わせる（最低でも ±200 px）。
+  // 固定の ±200 px では、4000 px 級の写真で検出が大きく外れたときに足りないため
+  var xr=Math.max(200,Math.round(it.img.naturalWidth/4));
+  var yr=Math.max(200,Math.round(it.img.naturalHeight/4));
+  $("cxAdj").min=-xr; $("cxAdj").max=xr;
+  $("cyAdj").min=-yr; $("cyAdj").max=yr;
+  // この画像に保存された微調整をスライダーに戻す（画像ごとに保持）
+  var a=it.adj||{dx:0,dy:0,dr:0};
+  $("cxAdj").value=a.dx; $("cyAdj").value=a.dy; $("rAdj").value=a.dr;
+  $("cxVal").textContent=String(a.dx); $("cyVal").textContent=String(a.dy); $("rVal").textContent=a.dr+"%";
+  if(it.detCache){
+    baseDet=it.detCache;
+    det=detFor(it);
+    showDetectInfo();
+    drawCellOverlay();
+    renderOutput();
+  }else{
+    runDetect();
+  }
+}
+function showDetectInfo(){
+  var box=$("detectInfo"); if(!box||!baseDet) return;
+  box.style.display="block";
+  if(baseDet.manualCenter){
+    box.className="detect-info";
+    box.textContent="画像中心に戻しました：円の中心は画像の中心、直径は短辺と同じ長さになっています。実際の視野円とずれる場合は、スライダーで中心と大きさを合わせてください。";
+  }else if(baseDet.fallback){
+    box.className="detect-info ng";
+    box.textContent="⚠ 視野円が見つからず、仮に画像中心を使っています。手動でしきい値を変えるか、スライダーで中心と大きさを合わせてください。";
+  }else{
+    box.className="detect-info";
+    var dia=Math.round(baseDet.r*2);
+    var pct=Math.round(100*baseDet.r*2/Math.min(cellItems[curIdx].img.naturalWidth, cellItems[curIdx].img.naturalHeight));
+    box.textContent="検出結果：中心（"+Math.round(baseDet.cx)+", "+Math.round(baseDet.cy)+"）／ 直径 約"+dia+" px（短辺の約"+pct+"%）／ しきい値 "+(baseDet.threshUsed!=null?baseDet.threshUsed:"―")+"。緑の円が縁に沿っているか確認してください。";
+  }
+}
+function runDetect(){
+  var it=cellItems[curIdx]; if(!it) return;
+  var d=detectField(it.img);
+  if(!d) d=fallbackDet(it.img,null);
+  baseDet=d;
+  it.detCache=d;
+  det=detFor(it);
+  showDetectInfo();
+  drawCellOverlay();
+  renderOutput();
+}
+$("redetect").addEventListener("click",runDetect);
+$("centerBtn").addEventListener("click",function(){
+  var it=cellItems[curIdx]; if(!it) return;
+  // 「中心に戻す」は検出失敗ではないので、fallback とは別の
+  // manualCenter フラグで表す（失敗と誤解される表示にしないため）
+  baseDet={cx:it.img.naturalWidth/2, cy:it.img.naturalHeight/2, r:Math.min(it.img.naturalWidth,it.img.naturalHeight)/2, fallback:false, manualCenter:true, threshUsed:null};
+  it.detCache=baseDet;
+  it.adj={dx:0,dy:0,dr:0};
+  $("cxAdj").value=0; $("cyAdj").value=0; $("rAdj").value=0;
+  $("cxVal").textContent="0"; $("cyVal").textContent="0"; $("rVal").textContent="0%";
+  det=detFor(it);
+  showDetectInfo();
+  drawCellOverlay(); renderOutput();
+});
+$("detectMode").addEventListener("change",function(){
+  $("thresh").disabled=(this.value!=="manual");
+  cellItems.forEach(function(it){ delete it.detCache; });
+  if(curIdx>=0) runDetect();
+});
+$("thresh").addEventListener("input",function(){ $("threshVal").textContent=this.value; });
+function applyAdj(){
+  var it=cellItems[curIdx];
+  if(!it||!baseDet) return;
+  // 微調整は画像ごとに保存する（別の画像へ切り替えても消えない）
+  it.adj={dx:parseInt($("cxAdj").value,10)||0, dy:parseInt($("cyAdj").value,10)||0, dr:parseInt($("rAdj").value,10)||0};
+  det=detFor(it);
+  $("cxVal").textContent=$("cxAdj").value; $("cyVal").textContent=$("cyAdj").value; $("rVal").textContent=$("rAdj").value+"%";
+  drawCellOverlay(); renderOutput();
+}
+$("cxAdj").addEventListener("input",applyAdj);
+$("cyAdj").addEventListener("input",applyAdj);
+$("rAdj").addEventListener("input",applyAdj);
+$("cropRatio").addEventListener("input",function(){ $("cropVal").textContent=this.value+"%"; renderOutput(); drawCellOverlay(); });
+$("unifyMode").addEventListener("change",function(){ drawCellOverlay(); renderOutput(); });
+
+// ---------- 切り取りサイズの統一 ----------
+// 複数枚のとき、全画像の検出円から「一番小さい円の切り取り一辺」を求め、
+// 全画像でその一辺を使う。各画像の中心はそれぞれの検出中心のまま。
+// 切り取り一辺：指定比率で計算しつつ、円に内接する最大の一辺
+// （直径/√2）の97%を上限にして、四隅が円の外へ出ないようにする
+function safeSide(r, ratio){
+  var s=Math.round(r*2*ratio);
+  var maxS=Math.floor(r*Math.SQRT2*0.97);
+  return Math.max(10, Math.min(s, maxS));
+}
+function unifiedSide(){
+  if(cellItems.length<2||$("unifyMode").value!=="unify") return null;
+  var ratio=parseInt($("cropRatio").value,10)/100;
+  var min=Infinity, minItem=null;
+  cellItems.forEach(function(it){
+    var d=detFor(it);
+    var s=safeSide(d.r, ratio);
+    if(s<min){ min=s; minItem=it; }
+  });
+  return isFinite(min)?{side:min,item:minItem}:null;
+}
+function updateUnifyInfo(){
+  var box=$("unifyInfo"); if(!box) return;
+  var u=unifiedSide();
+  if(u){
+    box.style.display="block";
+    box.textContent="サイズ統一中：一番小さい円（"+u.item.name+"）に合わせ、全"+cellItems.length+"枚を "+u.side+" px四方で切り取ります。";
+  }else{
+    box.style.display="none";
+  }
+}
+$("outSize").addEventListener("change",renderOutput);
+$("barLen").addEventListener("change",renderOutput);
+$("barColor").addEventListener("change",renderOutput);
+
+// 切り取り範囲の計算はここ1か所にまとめ、プレビューの赤枠と
+// 保存用画像の両方で使う。位置は元画像の範囲内に収め（クランプ）、
+// クランプで動いたかどうかも返す。
+function cropGeomFor(item, d){
+  var ratio=parseInt($("cropRatio").value,10)/100;
+  var side=safeSide(d.r, ratio);
+  var u=unifiedSide();
+  if(u) side=u.side;
+  var rawX=d.cx-side/2, rawY=d.cy-side/2;
+  var x=Math.max(0, Math.min(Math.max(0, item.img.naturalWidth-side), rawX));
+  var y=Math.max(0, Math.min(Math.max(0, item.img.naturalHeight-side), rawY));
+  return {side:side, x:x, y:y, clamped:(x!==rawX||y!==rawY)};
+}
+function cropGeom(){
+  if(!det) return null;
+  var it=cellItems[curIdx]; if(!it) return null;
+  return cropGeomFor(it, det);
+}
+function drawCellOverlay(){
+  var it=cellItems[curIdx]; if(!it||!det) return;
+  var c=$("cellCanvas");
+  var wrapW=c.parentElement.clientWidth||640;
+  var scale=fitCanvas(c,it.img,wrapW);
+  var ctx=c.getContext("2d");
+  ctx.drawImage(it.img,0,0,c.width,c.height);
+  // shade everything outside the detected circle so its edge stands out
+  ctx.beginPath();
+  ctx.rect(0,0,c.width,c.height);
+  ctx.arc(det.cx*scale,det.cy*scale,det.r*scale,0,Math.PI*2,true);
+  ctx.fillStyle="rgba(0,0,0,0.45)"; ctx.fill();
+  // field circle edge in green (white under-stroke keeps it visible on bright fields)
+  ctx.beginPath(); ctx.arc(det.cx*scale,det.cy*scale,det.r*scale,0,Math.PI*2);
+  ctx.lineWidth=6; ctx.strokeStyle="rgba(255,255,255,0.85)"; ctx.stroke();
+  ctx.beginPath(); ctx.arc(det.cx*scale,det.cy*scale,det.r*scale,0,Math.PI*2);
+  ctx.lineWidth=3.5; ctx.strokeStyle="#22e065"; ctx.stroke();
+  // center cross
+  ctx.beginPath();
+  ctx.moveTo(det.cx*scale-14,det.cy*scale); ctx.lineTo(det.cx*scale+14,det.cy*scale);
+  ctx.moveTo(det.cx*scale,det.cy*scale-14); ctx.lineTo(det.cx*scale,det.cy*scale+14);
+  ctx.lineWidth=2.5; ctx.strokeStyle="#22e065"; ctx.stroke();
+  // crop square in red
+  var g=cropGeom(); if(!g) return;
+  ctx.beginPath(); ctx.rect(g.x*scale,g.y*scale,g.side*scale,g.side*scale);
+  ctx.lineWidth=6; ctx.strokeStyle="rgba(255,255,255,0.85)"; ctx.stroke();
+  ctx.beginPath(); ctx.rect(g.x*scale,g.y*scale,g.side*scale,g.side*scale);
+  ctx.lineWidth=3.5; ctx.strokeStyle="#ff2222"; ctx.stroke();
+}
+
+// ---------- Step 3: output ----------
+function buildOutput(item, detForItem){
+  var img=item.img;
+  // プレビューの赤枠と同じ計算（クランプ込み）を使う
+  var g=cropGeomFor(item, detForItem);
+  var side=g.side, sx=g.x, sy=g.y;
+  var outSel=parseInt($("outSize").value,10);
+  var outSize=outSel>0?outSel:side;
+  var oc=document.createElement("canvas"); oc.width=outSize; oc.height=outSize;
+  var ctx=oc.getContext("2d");
+  ctx.fillStyle="#000"; ctx.fillRect(0,0,outSize,outSize);
+  ctx.drawImage(img,sx,sy,side,side,0,0,outSize,outSize);
+  if(umPerPx){
+    var barUm=parseFloat($("barLen").value);
+    var barPxOrig=barUm/umPerPx;
+    var barPx=barPxOrig*(outSize/side);
+    var margin=Math.round(outSize*0.045);
+    var barH=Math.max(5,Math.round(outSize*0.012));
+    var bx=outSize-margin-barPx, by=outSize-margin-barH;
+    var col=$("barColor").value==="white"?"#ffffff":"#000000";
+    var inv=$("barColor").value==="white"?"#000000":"#ffffff";
+    ctx.fillStyle=col; ctx.fillRect(bx,by,barPx,barH);
+    ctx.lineWidth=Math.max(1,Math.round(outSize*0.002)); ctx.strokeStyle=inv;
+    ctx.strokeRect(bx,by,barPx,barH);
+    var fontSize=Math.max(13,Math.round(outSize*0.032));
+    ctx.font="bold "+fontSize+"px sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="bottom";
+    var label=barUm+" µm";
+    var tx=bx+barPx/2, ty=by-Math.round(outSize*0.012);
+    ctx.lineWidth=4; ctx.strokeStyle=inv; ctx.strokeText(label,tx,ty);
+    ctx.fillStyle=col; ctx.fillText(label,tx,ty);
+  }
+  return oc;
+}
+function currentDetFor(item){
+  // 自動検出の値（微調整なし）を返す
+  if(item.detCache) return item.detCache;
+  var d=detectField(item.img);
+  d=d||fallbackDet(item.img,null);
+  item.detCache=d;
+  return d;
+}
+// 検出値と画像ごとの微調整を合成した、実際に使う円を返す（合成はここ1か所）
+function detFor(item){
+  var b=currentDetFor(item);
+  var a=item.adj||{dx:0,dy:0,dr:0};
+  return {cx:b.cx+a.dx, cy:b.cy+a.dy, r:b.r*(1+a.dr/100), fallback:b.fallback, manualCenter:b.manualCenter, threshUsed:b.threshUsed};
+}
+function renderOutput(){
+  updateUnifyInfo();
+  updateResWarn();
+  if(curIdx<0||!det){ updateClampWarn(); updateBarWarn(); return; }
+  updateClampWarn();
+  updateBarWarn();
+  var item=cellItems[curIdx];
+  var oc=buildOutput(item,det);
+  var out=$("outCanvas");
+  out.width=oc.width; out.height=oc.height;
+  out.getContext("2d").drawImage(oc,0,0);
+  $("outEmpty").style.display="none";
+  $("outWrap").style.display="block";
+  scheduleGalleryRefresh();
+  var g=cropGeom();
+  var info="元画像 "+item.img.naturalWidth+"×"+item.img.naturalHeight+" px ／ 切り取り "+(g?g.side:0)+" px四方 → 出力 "+oc.width+"×"+oc.height+" px";
+  if(det&&baseDet&&baseDet.manualCenter) info+="（画像中心に戻しました）";
+  else if(det&&baseDet&&baseDet.fallback) info+="（視野円が検出できなかったため画像中心を使用）";
+  if(umPerPx) info+=" ／ スケールバー "+$("barLen").value+" µm";
+  var uu=unifiedSide();
+  if(uu) info+=" ／ 全"+cellItems.length+"枚で切り取りサイズを統一（一番小さい円に合わせて "+uu.side+" px四方）";
+  $("outInfo").textContent=info;
+}
+function canvasToJpegBlob(canvas,cb){ canvas.toBlob(cb,"image/jpeg",0.92); }
+// ---------- 保存 ----------
+// 保存は「保存用画像の長押し」だけに一本化する。
+// ダウンロードボタン（a[download] の自動クリック）はアプリ内ブラウザで
+// 無視されるなど端末依存が大きく、共有シートも使わない。
+// 結果画像を実物の <img> として並べ、スマホ標準の長押しメニュー
+// （iPhone「写真に追加」／Android「画像を保存」）から保存してもらう。
+// このページに共有（シェア）機能は一切ない。
+var galleryUrls=[];
+var galleryTimer=null;
+function clearGallery(){
+  galleryUrls.forEach(function(u){ URL.revokeObjectURL(u); });
+  galleryUrls=[];
+  $("saveGallery").innerHTML="";
+  $("saveGalleryTitle").style.display="none";
+}
+var galleryGen=0;
+function refreshGallery(){
+  if(!cellItems.length||curIdx<0||!det){ return; }
+  // 作り直しのたびに世代番号を進め、古い回の非同期結果は捨てる。
+  // カードは先に読み込み順どおり並べ、画像だけ後から差し込む。
+  var myGen=++galleryGen;
+  clearGallery();
+  $("saveNote").style.display="block";
+  $("saveGalleryTitle").style.display="block";
+  cellItems.forEach(function(item){
+    var fname=item.name+"_crop.jpg";
+    var card=document.createElement("div"); card.className="save-card";
+    var im=document.createElement("img");
+    im.alt=fname; im.draggable=false;
+    var nm=document.createElement("p"); nm.className="nm"; nm.textContent=fname;
+    var hint=document.createElement("p"); hint.className="save-hint"; hint.textContent="長押しで保存";
+    card.appendChild(im); card.appendChild(nm); card.appendChild(hint);
+    $("saveGallery").appendChild(card);
+    var oc=buildOutput(item, detFor(item));
+    canvasToJpegBlob(oc,function(blob){
+      if(myGen!==galleryGen||!blob) return;
+      var url=URL.createObjectURL(blob);
+      galleryUrls.push(url);
+      im.src=url;
+    });
+  });
+}
+// スライダー操作などで renderOutput が連続して呼ばれるため、
+// 保存用画像の作り直しは少し遅らせて1回にまとめる
+// （長押しの最中に画像が差し替わらないようにするためでもある）
+function scheduleGalleryRefresh(){
+  if(galleryTimer) clearTimeout(galleryTimer);
+  galleryTimer=setTimeout(refreshGallery, 500);
+}
+// 保存用画像「以外」では長押し／右クリックのメニュー（コピー・シェア等）を出さない。
+// 保存用画像（.save-card img）だけは標準メニューをそのまま使って保存する。
+["thumbs","calibStage","cellCanvas","outWrap"].forEach(function(id){
+  var el=$(id); if(!el) return;
+  el.addEventListener("contextmenu",function(e){ e.preventDefault(); });
+});
+document.querySelectorAll(".thumbs img").forEach(function(im){ im.draggable=false; });
+
+window.addEventListener("resize",function(){ drawCalib(); if(pendingPt) renderLoupe(pendingPt); drawCellOverlay(); });
+updateCalibUI();
+})();
+</script>
+</body>
+</html>

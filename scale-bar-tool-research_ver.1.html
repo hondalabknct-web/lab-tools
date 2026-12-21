@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>スケールバー付加ツール（研究用）</title>
+    <style>
+      :root {
+        --bg: #eceee9;
+        --panel: #ffffff;
+        --ink: #1e2422;
+        --muted: #5b665f;
+        --line: #d3d8d0;
+        --accent: #0e7a66;
+        --accent-dark: #0a5c4e;
+        --accent-soft: #e2f0ec;
+        --stage: #232624;
+        --stage-ink: #c9cfc9;
+        --warn: #b3541e;
+        --point: #e2483d;
+        --pending: #e8a13a;
+        --radius: 10px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #141615;
+          --panel: #1f2321;
+          --ink: #e6eae6;
+          --muted: #9aa69d;
+          --line: #39403b;
+          --accent: #2fae94;
+          --accent-dark: #2fae94;
+          --accent-soft: #173b33;
+          --stage: #0c0e0d;
+          --stage-ink: #8d968e;
+          --warn: #e58e54;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", "Meiryo", sans-serif;
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      button, select, input[type="text"], input[type="number"] { font: inherit; color: inherit; }
+      button, select, input[type="text"], input[type="number"] { min-height: 2.25rem; }
+
+      .layout {
+        display: flex;
+        gap: 18px;
+        align-items: flex-start;
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 18px;
+      }
+
+      /* ---------- preview ---------- */
+      .preview-pane { flex: 1 1 auto; min-width: 0; }
+      .preview-wrap {
+        position: relative;
+        background: var(--stage);
+        border-radius: var(--radius);
+        min-height: 320px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .preview-wrap.dragging { outline: 3px dashed var(--accent); outline-offset: -10px; }
+      #preview { display: none; }
+      .preview-wrap.calib #preview { cursor: crosshair; }
+      .empty-msg {
+        color: var(--stage-ink);
+        text-align: center;
+        padding: 48px 20px;
+        font-size: 14px;
+      }
+      .empty-msg strong { display: block; font-size: 16px; color: #eef1ee; margin-bottom: 6px; }
+      @media (prefers-color-scheme: light) { .empty-msg strong { color: #eef1ee; } }
+      .mode-banner {
+        position: absolute;
+        top: 10px; left: 10px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 4px 12px;
+        border-radius: 999px;
+        display: none;
+        pointer-events: none;
+      }
+      .mode-banner.on { display: block; }
+      #loupe {
+        position: absolute;
+        width: 184px; height: 184px;
+        border-radius: 50%;
+        border: 3px solid var(--accent);
+        box-shadow: 0 6px 24px rgba(0,0,0,.45);
+        overflow: hidden;
+        display: none;
+        pointer-events: none;
+        background: #000;
+        z-index: 5;
+      }
+      #loupe canvas { display: block; }
+      .preview-info {
+        margin: 10px 2px 0;
+        font-size: 13.5px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        min-height: 1.4em;
+      }
+      .warn-box {
+        display: none;
+        margin: 10px 2px 0;
+        padding: 10px 12px;
+        border: 1px solid var(--warn);
+        border-radius: 8px;
+        color: var(--warn);
+        font-size: 13.5px;
+        font-weight: 700;
+        white-space: pre-line;
+      }
+      .warn-box.on { display: block; }
+      .err-msg { display: none; color: var(--warn); font-size: 13px; font-weight: 700; margin: 8px 0 0; }
+      .err-msg.on { display: block; }
+
+      /* ---------- panel ---------- */
+      .panel {
+        flex: 0 0 348px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 16px 18px;
+      }
+      .card h2 {
+        margin: 0 0 4px;
+        font-size: 15.5px;
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .card h2 .step {
+        background: var(--accent);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+        width: 20px; height: 20px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center; justify-content: center;
+        flex: 0 0 auto;
+        transform: translateY(2px);
+      }
+      .card p.note { margin: 4px 0 10px; font-size: 13px; color: var(--muted); }
+      .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .row + .row { margin-top: 8px; }
+      label.fld { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+      label.fld:first-of-type { margin-top: 2px; }
+      select, input[type="text"], input[type="number"] {
+        width: 100%;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--panel);
+      }
+      input[type="number"].inline { width: 130px; }
+      .btn {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        border-radius: 7px;
+        padding: 7px 14px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .btn:hover { border-color: var(--accent); }
+      .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .btn.primary:hover { background: var(--accent-dark); }
+      .btn.primary:disabled { background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+      .btn.small { padding: 4px 10px; font-size: 13.5px; }
+      .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+      .seg button {
+        border: 0; background: var(--panel); padding: 7px 16px; cursor: pointer; font-weight: 600;
+        display: inline-flex; align-items: center; gap: 7px;
+      }
+      .seg button.on { background: var(--accent-soft); color: var(--accent-dark); }
+      @media (prefers-color-scheme: dark) { .seg button.on { color: var(--accent); } }
+      .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line); display: inline-block; }
+      .swatch.k { background: #111; }
+      .swatch.w { background: #fff; }
+      .calib-value {
+        margin-top: 10px;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .calib-value strong { color: var(--accent-dark); font-size: 16px; }
+      @media (prefers-color-scheme: dark) { .calib-value strong { color: var(--accent); } }
+      .calib-value .unset { color: var(--warn); font-weight: 700; }
+      .calib-ui { display: none; margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 12px; }
+      .calib-ui.on { display: block; }
+      .calib-status { font-size: 13.5px; margin: 0 0 10px; min-height: 1.4em; }
+      .nudge {
+        display: grid;
+        grid-template-columns: repeat(3, 44px);
+        grid-template-rows: repeat(2, 40px);
+        gap: 5px;
+        margin: 4px 0 10px;
+      }
+      .nudge button {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        border-radius: 7px;
+        cursor: pointer;
+        font-size: 15px;
+        line-height: 1;
+      }
+      .nudge button:hover { border-color: var(--accent); }
+      .nudge .up { grid-column: 2; grid-row: 1; }
+      .nudge .left { grid-column: 1; grid-row: 2; }
+      .nudge .down { grid-column: 2; grid-row: 2; }
+      .nudge .right { grid-column: 3; grid-row: 2; }
+      .filemeta { font-size: 12.5px; color: var(--muted); margin-top: 6px; word-break: break-all; font-variant-numeric: tabular-nums; }
+      .save-btn { width: 100%; padding: 11px; font-size: 16px; margin-top: 12px; }
+      .divider { border: 0; border-top: 1px solid var(--line); margin: 14px 0 4px; }
+
+      @media (max-width: 900px) {
+        .layout { flex-direction: column; padding: 12px; }
+        .panel { flex: 1 1 auto; width: 100%; }
+        .preview-pane { width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="layout">
+      <!-- ===== preview ===== -->
+      <section class="preview-pane">
+        <div class="preview-wrap" id="previewWrap">
+          <div class="empty-msg" id="emptyMsg">
+            <strong>画像が読み込まれていません</strong>
+            パネルから標本画像を選んでください（この枠へのドラッグ＆ドロップでも読み込めます）。
+          </div>
+          <canvas id="preview"></canvas>
+          <div class="mode-banner" id="modeBanner">校正モード</div>
+          <div id="loupe"><canvas id="loupeCanvas" width="184" height="184"></canvas></div>
+        </div>
+        <p class="preview-info" id="previewInfo"></p>
+        <p class="warn-box" id="warnBox" role="alert"></p>
+        <p class="err-msg" id="loadError" role="alert"></p>
+      </section>
+
+      <!-- ===== controls ===== -->
+      <aside class="panel">
+
+        <!-- 1: calibration -->
+        <section class="card">
+          <h2><span class="step">1</span>校正（µm/px）</h2>
+          <p class="note">対物ミクロメーターの画像で校正するか、µm/px を直接入力してください。校正のときは、目盛りのなるべく長い区間（多くの目盛り）で測ると誤差が小さくなります。</p>
+          <div class="row">
+            <button class="btn" id="calibFileBtn" type="button">ミクロメーター画像を選ぶ</button>
+            <input type="file" id="calibFile" accept="image/*" hidden />
+          </div>
+          <div class="filemeta" id="calibMeta"></div>
+
+          <div class="calib-ui" id="calibUI">
+            <p class="calib-status" id="calibStatus"></p>
+            <div class="nudge" aria-label="点の微調整">
+              <button type="button" class="up" data-nudge="0,-1" title="上へ1px">↑</button>
+              <button type="button" class="left" data-nudge="-1,0" title="左へ1px">←</button>
+              <button type="button" class="down" data-nudge="0,1" title="下へ1px">↓</button>
+              <button type="button" class="right" data-nudge="1,0" title="右へ1px">→</button>
+            </div>
+            <div class="row">
+              <button class="btn primary small" id="confirmPointBtn" type="button">この点を確定</button>
+              <button class="btn small" id="resetPointsBtn" type="button">点をリセット</button>
+            </div>
+            <div id="distRow" style="display:none">
+              <label class="fld" for="distUm">2点間の実際の距離（µm）</label>
+              <div class="row">
+                <input type="number" id="distUm" class="inline" min="0" step="any" placeholder="例：100" />
+                <span>µm</span>
+                <button class="btn primary small" id="calcBtn" type="button">µm/px を計算</button>
+              </div>
+            </div>
+            <div class="row" style="margin-top:12px">
+              <button class="btn small" id="exitCalibBtn" type="button">校正をやめる</button>
+            </div>
+          </div>
+
+          <hr class="divider" />
+          <label class="fld" for="umPerPxInput">µm/px（直接入力も可）</label>
+          <div class="row">
+            <input type="text" id="umPerPxInput" class="inline" inputmode="decimal" placeholder="例：0.245" />
+            <span>µm/px</span>
+          </div>
+          <p class="err-msg" id="umMsg" role="alert"></p>
+          <p class="calib-value" id="calibValue">現在の校正値：<span class="unset">未設定</span></p>
+        </section>
+
+        <!-- 2: specimen -->
+        <section class="card">
+          <h2><span class="step">2</span>標本画像</h2>
+          <div class="row">
+            <button class="btn" id="specFileBtn" type="button">画像を選ぶ</button>
+            <input type="file" id="specFile" accept="image/*" hidden />
+          </div>
+          <div class="filemeta" id="specMeta">未選択</div>
+        </section>
+
+        <!-- 3: bar settings -->
+        <section class="card">
+          <h2><span class="step">3</span>スケールバー設定</h2>
+          <label class="fld" for="barLen">長さ</label>
+          <select id="barLen">
+            <option value="auto" selected>自動（見やすい長さ）</option>
+            <option value="10">10 µm</option>
+            <option value="20">20 µm</option>
+            <option value="50">50 µm</option>
+            <option value="100">100 µm</option>
+            <option value="200">200 µm</option>
+            <option value="500">500 µm</option>
+          </select>
+          <label class="fld">色</label>
+          <div class="seg" role="group" aria-label="バーの色">
+            <button type="button" id="colorBlack" class="on"><span class="swatch k"></span>黒</button>
+            <button type="button" id="colorWhite"><span class="swatch w"></span>白</button>
+          </div>
+          <label class="fld" for="barPos">位置</label>
+          <select id="barPos">
+            <option value="br" selected>右下</option>
+            <option value="bl">左下</option>
+            <option value="tr">右上</option>
+            <option value="tl">左上</option>
+          </select>
+        </section>
+
+        <!-- 4: save -->
+        <section class="card">
+          <h2><span class="step">4</span>保存</h2>
+          <label class="fld" for="outName">ファイル名（拡張子は自動で付きます）</label>
+          <input type="text" id="outName" placeholder="画像を選ぶと自動で入ります" />
+          <label class="fld" for="outFormat">形式</label>
+          <select id="outFormat">
+            <option value="jpeg">JPEG</option>
+            <option value="png" selected>PNG</option>
+          </select>
+          <button class="btn primary save-btn" id="saveBtn" type="button" disabled>保存する</button>
+          <p class="err-msg" id="saveError" role="alert"></p>
+          <p class="note" style="margin:10px 0 0">元の解像度（ピクセル数）のまま、スケールバーを描いて保存します。JPEG は再圧縮されるため画質が落ち、EXIF も消えます。計測・論文用は PNG を推奨します。</p>
+        </section>
+
+      </aside>
+    </main>
+
+    <script>
+      "use strict";
+
+      var $ = function (id) { return document.getElementById(id); };
+
+      var state = {
+        mode: "specimen", // "specimen" | "calib"
+        calib: { img: null, name: "", points: [], pending: null },
+        specimen: { img: null, name: "" },
+        umPerPx: null,
+        calibSize: null, // specimen resolution is checked against this (set when µm/px is calculated)
+        barColor: "#000000",
+        fit: { scale: 1, w: 0, h: 0 } // preview: css px size + css px per image px
+      };
+
+      var wrap = $("previewWrap"), canvas = $("preview"), ctx = canvas.getContext("2d");
+      var loupe = $("loupe"), loupeCtx = $("loupeCanvas").getContext("2d");
+      var lastMouse = null; // {ix, iy, cx, cy} image coords + css coords within wrap
+
+      /* ---------- image loading ---------- */
+      function loadImageFile(file, target) {
+        if (!file) return;
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(url);
+          $("loadError").textContent = "";
+          $("loadError").classList.remove("on");
+          if (target === "calib") {
+            state.calib.img = img;
+            state.calib.name = file.name;
+            state.calib.points = [];
+            state.calib.pending = null;
+            state.mode = "calib";
+            $("calibMeta").textContent = file.name + "（" + img.naturalWidth + " × " + img.naturalHeight + " px）";
+          } else {
+            state.specimen.img = img;
+            state.specimen.name = file.name;
+            state.mode = "specimen";
+            $("specMeta").textContent = file.name + "（" + img.naturalWidth + " × " + img.naturalHeight + " px）";
+            var base = file.name.replace(/\.[^.]+$/, "");
+            $("outName").value = base + "_scalebar";
+          }
+          drawPreview();
+          renderCalibUI();
+          updateSaveState();
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          var le = $("loadError");
+          le.textContent = "「" + file.name + "」を読み込めませんでした。対応していない形式（TIFF など）の可能性があります。PNG か JPEG に変換してから読み込んでください。";
+          le.classList.add("on");
+        };
+        img.src = url;
+      }
+
+      $("calibFileBtn").addEventListener("click", function () { $("calibFile").click(); });
+      $("specFileBtn").addEventListener("click", function () { $("specFile").click(); });
+      $("calibFile").addEventListener("change", function () { loadImageFile(this.files[0], "calib"); this.value = ""; });
+      $("specFile").addEventListener("change", function () { loadImageFile(this.files[0], "specimen"); this.value = ""; });
+
+      wrap.addEventListener("dragover", function (e) { e.preventDefault(); wrap.classList.add("dragging"); });
+      wrap.addEventListener("dragleave", function () { wrap.classList.remove("dragging"); });
+      wrap.addEventListener("drop", function (e) {
+        e.preventDefault();
+        wrap.classList.remove("dragging");
+        var f = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) loadImageFile(f, "specimen");
+      });
+
+      /* ---------- scale bar geometry ---------- */
+      function niceLengthUm(imgW) {
+        var target = 0.2 * imgW * state.umPerPx; // aim for ~20% of width
+        var cands = [];
+        for (var e = -1; e <= 4; e++) {
+          var p = Math.pow(10, e);
+          cands.push(p, 2 * p, 5 * p);
+        }
+        cands.sort(function (a, b) { return a - b; });
+        var best = cands[0];
+        for (var i = 0; i < cands.length; i++) { if (cands[i] <= target) best = cands[i]; }
+        return best;
+      }
+      function barLengthUm(imgW) {
+        var v = $("barLen").value;
+        return v === "auto" ? niceLengthUm(imgW) : parseFloat(v);
+      }
+      function fmtUm(v) {
+        return (Math.round(v * 10) / 10).toString().replace(/\.0$/, "") + " µm";
+      }
+      // unit: drawing units per image px (1 = full resolution)
+      function drawBar(c, imgW, imgH, unit) {
+        if (!state.umPerPx) return null;
+        var lenUm = barLengthUm(imgW);
+        var lenPx = lenUm / state.umPerPx;
+        var margin = Math.round(imgW * 0.03);
+        if (lenPx > imgW - 2 * margin) return null; // bar would be clipped: draw nothing
+        var thick = Math.max(3, Math.round(imgW * 0.005));
+        var fontPx = Math.round(thick * 3.45);
+        var gap = thick;
+        var pos = $("barPos").value;
+        var right = (pos === "br" || pos === "tr");
+        var bottom = (pos === "br" || pos === "bl");
+        var x2 = right ? (imgW - margin) : (margin + lenPx);
+        var x1 = x2 - lenPx;
+        var barY, labelBase;
+        if (bottom) { barY = imgH - margin - thick; labelBase = barY - gap; }
+        else { barY = margin + fontPx + gap; labelBase = margin + fontPx; }
+        c.fillStyle = state.barColor;
+        c.fillRect(x1 * unit, barY * unit, lenPx * unit, thick * unit);
+        c.font = "600 " + (fontPx * unit) + "px 'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "alphabetic";
+        c.fillText(fmtUm(lenUm), ((x1 + x2) / 2) * unit, labelBase * unit);
+        return { lenUm: lenUm, lenPx: lenPx };
+      }
+
+      function barOverflowInfo(imgW) {
+        if (!state.umPerPx) return null;
+        var lenUm = barLengthUm(imgW);
+        var lenPx = lenUm / state.umPerPx;
+        var margin = Math.round(imgW * 0.03);
+        return { lenUm: lenUm, lenPx: lenPx, overflow: lenPx > imgW - 2 * margin, tooShort: lenPx < imgW * 0.02 };
+      }
+      function refreshWarnings() {
+        var msgs = [];
+        var se = $("saveError");
+        se.textContent = "";
+        se.classList.remove("on");
+        var im = state.specimen.img;
+        if (im && state.umPerPx) {
+          var o = barOverflowInfo(im.naturalWidth);
+          if (o && o.overflow) {
+            msgs.push("バー " + fmtUm(o.lenUm) + " は画像の幅より長いため描けません。短い長さを選んでください。");
+          }
+          if (o && o.tooShort) {
+            msgs.push("バー " + fmtUm(o.lenUm) + " が短すぎて見えにくいです。長い長さを選んでください。");
+          }
+          if (state.calibSize && (state.calibSize.w !== im.naturalWidth || state.calibSize.h !== im.naturalHeight)) {
+            msgs.push("解像度が校正画像と異なります。同じ対物・同じ撮影設定か確認してください。");
+          }
+        }
+        var box = $("warnBox");
+        box.textContent = msgs.join("\n");
+        box.classList.toggle("on", msgs.length > 0);
+        updateSaveState();
+      }
+
+      /* ---------- preview ---------- */
+      function currentImg() { return state.mode === "calib" ? state.calib.img : state.specimen.img; }
+
+      function drawPreview() {
+        var img = currentImg();
+        var empty = $("emptyMsg"), banner = $("modeBanner");
+        if (!img) {
+          canvas.style.display = "none";
+          empty.style.display = "block";
+          banner.classList.remove("on");
+          wrap.classList.remove("calib");
+          $("previewInfo").textContent = "";
+          loupe.style.display = "none";
+          refreshWarnings();
+          return;
+        }
+        empty.style.display = "none";
+        canvas.style.display = "block";
+        banner.classList.toggle("on", state.mode === "calib");
+        wrap.classList.toggle("calib", state.mode === "calib");
+
+        var maxW = wrap.clientWidth - 24;
+        var maxH = Math.max(300, Math.round(window.innerHeight * 0.78));
+        var scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+        var cssW = Math.max(50, Math.round(img.naturalWidth * scale));
+        var cssH = Math.max(50, Math.round(img.naturalHeight * scale));
+        scale = cssW / img.naturalWidth;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = cssW + "px";
+        canvas.style.height = cssH + "px";
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        state.fit = { scale: scale, w: cssW, h: cssH };
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cssW, cssH);
+        ctx.drawImage(img, 0, 0, cssW, cssH);
+
+        if (state.mode === "calib") drawCalibMarks(); else drawPreviewBar();
+        updateInfo();
+        refreshWarnings();
+      }
+
+      function drawPreviewBar() {
+        var img = state.specimen.img;
+        if (!img || !state.umPerPx) return;
+        drawBar(ctx, img.naturalWidth, img.naturalHeight, state.fit.scale);
+      }
+
+      function drawCalibMarks() {
+        var s = state.fit.scale;
+        function mark(p, color, r) {
+          var x = p.x * s, y = p.y * s;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x - r - 5, y); ctx.lineTo(x + r + 5, y);
+          ctx.moveTo(x, y - r - 5); ctx.lineTo(x, y + r + 5);
+          ctx.stroke();
+        }
+        var pts = state.calib.points;
+        if (pts.length === 2) {
+          ctx.strokeStyle = "#e2483d";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x * s, pts[0].y * s);
+          ctx.lineTo(pts[1].x * s, pts[1].y * s);
+          ctx.stroke();
+        }
+        pts.forEach(function (p) { mark(p, "#e2483d", 9); });
+        if (state.calib.pending) mark(state.calib.pending, "#e8a13a", 11);
+      }
+
+      function updateInfo() {
+        var info = $("previewInfo");
+        if (state.mode === "calib") {
+          var img = state.calib.img;
+          info.textContent = img ? "校正画像：" + img.naturalWidth + " × " + img.naturalHeight + " px" : "";
+          return;
+        }
+        var im = state.specimen.img;
+        if (!im) { info.textContent = ""; return; }
+        var t = "標本画像：" + im.naturalWidth + " × " + im.naturalHeight + " px";
+        if (state.umPerPx) {
+          var oi = barOverflowInfo(im.naturalWidth);
+          if (oi && oi.overflow) {
+            t += "　／　バー " + fmtUm(oi.lenUm) + " は画像の幅より長く、表示できません";
+          } else if (oi) {
+            t += "　／　バー " + fmtUm(oi.lenUm) + " = " + Math.round(oi.lenPx) + " px";
+          }
+        } else {
+          t += "　／　校正が未設定のためバーは表示されません";
+        }
+        info.textContent = t;
+      }
+
+      /* ---------- calibration interaction ---------- */
+      function eventToImage(e) {
+        var r = canvas.getBoundingClientRect();
+        var img = currentImg();
+        if (!img) return null;
+        var cx = e.clientX - r.left, cy = e.clientY - r.top;
+        return {
+          x: Math.min(Math.max(cx / state.fit.scale, 0), img.naturalWidth - 1),
+          y: Math.min(Math.max(cy / state.fit.scale, 0), img.naturalHeight - 1),
+          cx: cx, cy: cy
+        };
+      }
+
+      canvas.addEventListener("mousemove", function (e) {
+        if (state.mode !== "calib") { loupe.style.display = "none"; return; }
+        var p = eventToImage(e);
+        if (!p) return;
+        lastMouse = p;
+        drawLoupe(p);
+      });
+      canvas.addEventListener("mouseleave", function () { loupe.style.display = "none"; lastMouse = null; });
+      canvas.addEventListener("click", function (e) {
+        if (state.mode !== "calib") return;
+        var p = eventToImage(e);
+        if (!p) return;
+        if (state.calib.points.length >= 2) return;
+        state.calib.pending = { x: Math.round(p.x), y: Math.round(p.y) };
+        drawPreview();
+        renderCalibUI();
+      });
+
+      function drawLoupe(p) {
+        var img = state.calib.img;
+        if (!img) return;
+        var size = 184, zoom = 4; // relative to displayed image
+        var srcCss = size / zoom; // css px of displayed image shown in loupe
+        var srcImg = srcCss / state.fit.scale; // in image px
+        var sx = Math.min(Math.max(p.x - srcImg / 2, 0), Math.max(img.naturalWidth - srcImg, 0));
+        var sy = Math.min(Math.max(p.y - srcImg / 2, 0), Math.max(img.naturalHeight - srcImg, 0));
+        loupeCtx.imageSmoothingEnabled = false;
+        loupeCtx.clearRect(0, 0, size, size);
+        loupeCtx.drawImage(img, sx, sy, srcImg, srcImg, 0, 0, size, size);
+        // crosshair at the exact cursor position inside the loupe
+        var hx = (p.x - sx) / srcImg * size, hy = (p.y - sy) / srcImg * size;
+        loupeCtx.strokeStyle = "rgba(226,72,61,.9)";
+        loupeCtx.lineWidth = 1.5;
+        loupeCtx.beginPath();
+        loupeCtx.moveTo(hx, 0); loupeCtx.lineTo(hx, size);
+        loupeCtx.moveTo(0, hy); loupeCtx.lineTo(size, hy);
+        loupeCtx.stroke();
+        loupeCtx.strokeStyle = "rgba(255,255,255,.85)";
+        loupeCtx.strokeRect(hx - 5.5, hy - 5.5, 11, 11);
+        // position: above-right of cursor, clamped inside wrap
+        var wr = wrap.getBoundingClientRect(), cr = canvas.getBoundingClientRect();
+        var lx = (cr.left - wr.left) + p.cx + 20;
+        var ly = (cr.top - wr.top) + p.cy - size - 16;
+        lx = Math.min(Math.max(lx, 4), Math.max(wrap.clientWidth - size - 10, 4));
+        ly = Math.min(Math.max(ly, 4), Math.max(wrap.clientHeight - size - 10, 4));
+        loupe.style.left = lx + "px";
+        loupe.style.top = ly + "px";
+        loupe.style.display = "block";
+      }
+
+      function renderCalibUI() {
+        var ui = $("calibUI");
+        var on = state.mode === "calib" && !!state.calib.img;
+        ui.classList.toggle("on", on);
+        if (!on) return;
+        var pts = state.calib.points, pend = state.calib.pending;
+        var st = $("calibStatus");
+        if (pts.length === 0) {
+          st.textContent = pend
+            ? "仮の点があります。矢印ボタン（または矢印キー）で微調整し、「この点を確定」を押してください。"
+            : "目盛りの1点目をクリックしてください。拡大ルーペが出ます。";
+        } else if (pts.length === 1) {
+          st.textContent = pend
+            ? "2点目の仮の点があります。微調整して確定してください。"
+            : "1点目を確定しました。2点目をクリックしてください。";
+        } else {
+          var d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          st.textContent = "2点間の距離は " + d.toFixed(1) + " px です。実際の距離を入力して計算してください。";
+        }
+        $("confirmPointBtn").disabled = !pend;
+        $("distRow").style.display = pts.length === 2 ? "block" : "none";
+      }
+
+      $("confirmPointBtn").addEventListener("click", function () {
+        if (!state.calib.pending || state.calib.points.length >= 2) return;
+        state.calib.points.push(state.calib.pending);
+        state.calib.pending = null;
+        drawPreview();
+        renderCalibUI();
+      });
+      $("resetPointsBtn").addEventListener("click", function () {
+        state.calib.points = [];
+        state.calib.pending = null;
+        drawPreview();
+        renderCalibUI();
+      });
+      $("exitCalibBtn").addEventListener("click", function () {
+        state.mode = "specimen";
+        loupe.style.display = "none";
+        drawPreview();
+        renderCalibUI();
+      });
+      $("calcBtn").addEventListener("click", function () {
+        var pts = state.calib.points;
+        if (pts.length !== 2) return;
+        var distUm = parseFloat($("distUm").value);
+        if (!(distUm > 0)) {
+          $("calibStatus").textContent = "2点間の実際の距離（µm）が入力されていません。距離を入力してから「µm/px を計算」を押してください。";
+          return;
+        }
+        var d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (d < 1) {
+          $("calibStatus").textContent = "2点が同じ位置になっています。離れた目盛りを選び直してください。";
+          return;
+        }
+        state.calibSize = { w: state.calib.img.naturalWidth, h: state.calib.img.naturalHeight };
+        setUmPerPx(distUm / d);
+        state.mode = "specimen";
+        loupe.style.display = "none";
+        drawPreview();
+        renderCalibUI();
+      });
+
+      function nudge(dx, dy) {
+        var p = state.calib.pending;
+        if (!p || state.mode !== "calib") return;
+        var img = state.calib.img;
+        p.x = Math.min(Math.max(p.x + dx, 0), img.naturalWidth - 1);
+        p.y = Math.min(Math.max(p.y + dy, 0), img.naturalHeight - 1);
+        drawPreview();
+      }
+      Array.prototype.forEach.call(document.querySelectorAll("[data-nudge]"), function (b) {
+        b.addEventListener("click", function () {
+          var v = b.getAttribute("data-nudge").split(",");
+          nudge(parseInt(v[0], 10), parseInt(v[1], 10));
+        });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (state.mode !== "calib" || !state.calib.pending) return;
+        var tag = (e.target && e.target.tagName) || "";
+        if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+        var map = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+        var d = map[e.key];
+        if (d) { e.preventDefault(); nudge(d[0], d[1]); }
+      });
+
+      /* ---------- um/px ---------- */
+      function setUmPerPx(v) {
+        state.umPerPx = (v && v > 0) ? v : null;
+        $("umMsg").textContent = "";
+        $("umMsg").classList.remove("on");
+        var disp = state.umPerPx ? parseFloat(state.umPerPx.toPrecision(4)).toString() : "";
+        $("umPerPxInput").value = disp;
+        $("calibValue").innerHTML = state.umPerPx
+          ? "現在の校正値：<strong>" + disp + " µm/px</strong>"
+          : "現在の校正値：<span class=\"unset\">未設定</span>";
+        updateSaveState();
+        if (state.mode === "specimen") drawPreview();
+      }
+      $("umPerPxInput").addEventListener("change", function () {
+        var raw = this.value.trim()
+          .replace(/[０-９．]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); });
+        if (raw === "") { state.calibSize = null; setUmPerPx(null); return; }
+        var v = Number(raw);
+        if (!(v > 0) || !isFinite(v)) {
+          this.value = state.umPerPx ? parseFloat(state.umPerPx.toPrecision(4)).toString() : "";
+          var msg = $("umMsg");
+          msg.textContent = "入力を読み取れなかったため、校正値は変更していません。0.245 のように小数点（.）で入力してください。";
+          msg.classList.add("on");
+          return;
+        }
+        state.calibSize = null;
+        setUmPerPx(v);
+      });
+
+      /* ---------- bar settings ---------- */
+      $("barLen").addEventListener("change", drawPreview);
+      $("barPos").addEventListener("change", drawPreview);
+      $("colorBlack").addEventListener("click", function () { setBarColor("#000000"); });
+      $("colorWhite").addEventListener("click", function () { setBarColor("#ffffff"); });
+      function setBarColor(c) {
+        state.barColor = c;
+        $("colorBlack").classList.toggle("on", c === "#000000");
+        $("colorWhite").classList.toggle("on", c === "#ffffff");
+        drawPreview();
+      }
+
+      /* ---------- save ---------- */
+      function updateSaveState() {
+        var ok = !!(state.specimen.img && state.umPerPx);
+        if (ok) {
+          var o = barOverflowInfo(state.specimen.img.naturalWidth);
+          if (o && o.overflow) ok = false;
+        }
+        $("saveBtn").disabled = !ok;
+      }
+      function finalFileName() {
+        var name = $("outName").value.trim();
+        if (!name && state.specimen.name) name = state.specimen.name.replace(/\.[^.]+$/, "") + "_scalebar";
+        if (!name) name = "image_scalebar";
+        name = name.replace(/\.(jpe?g|png)$/i, "");
+        return name + ($("outFormat").value === "png" ? ".png" : ".jpg");
+      }
+      $("saveBtn").addEventListener("click", function () {
+        var img = state.specimen.img;
+        if (!img || !state.umPerPx) return;
+        $("saveError").textContent = "";
+        $("saveError").classList.remove("on");
+        var oi = barOverflowInfo(img.naturalWidth);
+        if (oi && oi.overflow) {
+          var se0 = $("saveError");
+          se0.textContent = "バーが画像の幅より長いため保存できません。短い長さを選んでください。";
+          se0.classList.add("on");
+          return;
+        }
+        var out = document.createElement("canvas");
+        out.width = img.naturalWidth;
+        out.height = img.naturalHeight;
+        var c = out.getContext("2d");
+        c.drawImage(img, 0, 0);
+        drawBar(c, out.width, out.height, 1);
+        var isPng = $("outFormat").value === "png";
+        out.toBlob(function (blob) {
+          if (!blob) {
+            var se = $("saveError");
+            se.textContent = "保存できませんでした。画像が大きすぎる可能性があります。画像を小さくしてから試してください。";
+            se.classList.add("on");
+            return;
+          }
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = finalFileName();
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        }, isPng ? "image/png" : "image/jpeg", 0.92);
+      });
+
+      var resizeTimer = null;
+      window.addEventListener("resize", function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(drawPreview, 150);
+      });
+
+      drawPreview();
+    </script>
+  </body>
+</html>
